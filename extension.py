@@ -151,7 +151,7 @@ for name, label, tag, build in BINDINGS:
     setattr(
         Memo,
         name,
-        vis.method(
+        vis.extension.method(
             tag=tag,
             activity=vis.Activity(
                 label=label, show_start=False, render=_render(label, build)
@@ -194,7 +194,7 @@ def _ctx(env):
     }
 
 
-vis.register_extension(
+vis.extension.register(
     vis.Extension(
         name="vis-optmem",
         description=(
@@ -203,7 +203,7 @@ vis.register_extension(
         ),
         version="0.7.4",
         alias="memo",
-        symbols=[vis.Symbol(Memo(base=vis.workspace_root), name="memo")],
+        symbols=[vis.Symbol(Memo(base=vis.ctx.workspace.root), name="memo")],
         prompt=_prompt,
         ctx=_ctx,
         env=[

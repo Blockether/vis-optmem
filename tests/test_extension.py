@@ -38,7 +38,7 @@ ENV = (
 @pytest.fixture
 def registered(monkeypatch):
     extensions = []
-    monkeypatch.setattr(vis, "register_extension", extensions.append)
+    monkeypatch.setattr(vis.extension, "register", extensions.append)
     runpy.run_path(str(ROOT / "extension.py"))
     assert len(extensions) == 1
     return extensions[0]
