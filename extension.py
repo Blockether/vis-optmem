@@ -201,7 +201,7 @@ vis.extension.register(
             "Permanent memory for agents: a personal memory for every session on this "
             "machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin."
         ),
-        version="0.7.5",
+        version="0.7.6",
         alias="memo",
         symbols=[vis.Symbol(Memo(base=vis.ctx.workspace.root), name="memo")],
         prompt=_prompt,
