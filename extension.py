@@ -1,6 +1,7 @@
 """Vis entry point. The memory operations live in vis_optmem."""
 
-import blockether.vis.extension as vis
+from blockether import vis
+from blockether.vis import activity
 
 from vis_optmem.memo import TEAM, Memo, MemoryNotSet, status
 from vis_optmem.store import SIZES
@@ -37,18 +38,18 @@ def _render(label, build):
 
     def render(*, phase, result=None, error=None, **_):
         if phase == "start":
-            return vis.ActivityPresentation(label, "Running")
+            return activity.ActivityPresentation(label, "Running")
         if phase == "failure":
             detail = _clip(str(error) or "No detail")
-            return vis.ActivityPresentation(
-                label, "Failed", (vis.ActivityText(detail),)
+            return activity.ActivityPresentation(
+                label, "Failed", (activity.ActivityText(detail),)
             )
         if phase == "success" and result is not None:
             summary, body = build(result)
             if getattr(result, "scope", None) == TEAM:
                 summary += " · team"
-            content = (vis.ActivityText(_clip(body)),) if body else ()
-            return vis.ActivityPresentation(label, summary, content)
+            content = (activity.ActivityText(_clip(body)),) if body else ()
+            return activity.ActivityPresentation(label, summary, content)
         return None
 
     return render
@@ -147,18 +148,6 @@ BINDINGS = (
     ("import_memories", "Import memories", "mutation", _import),
 )
 
-for name, label, tag, build in BINDINGS:
-    setattr(
-        Memo,
-        name,
-        vis.extension.method(
-            tag=tag,
-            activity=vis.Activity(
-                label=label, show_start=False, render=_render(label, build)
-            ),
-        )(getattr(Memo, name)),
-    )
-
 
 def _workspace(env):
     """The session workspace from a callback `env`, or None outside a session."""
@@ -184,7 +173,7 @@ def _prompt(env):
     return PROMPT.format(limit=limit, team=team)
 
 
-def _ctx(env):
+def _context(env):
     base = _workspace(env)
     return {
         "memo": {
@@ -194,26 +183,34 @@ def _ctx(env):
     }
 
 
-vis.extension.register(
-    vis.Extension(
-        name="vis-optmem",
-        description=(
-            "Permanent memory for agents: a personal memory for every session on this "
-            "machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin."
-        ),
-        version="0.7.6",
-        alias="memo",
-        symbols=[vis.Symbol(Memo(base=vis.ctx.workspace.root), name="memo")],
-        prompt=_prompt,
-        ctx=_ctx,
-        env=[
-            "MEMORY_DIR",
-            "MEMORY_STORE",
-            "MEMORY_STORE_CONFIG",
-            "MEMORY_TEAM_DIR",
-            "MEMORY_TEAM_STORE",
-            "MEMORY_TEAM_STORE_CONFIG",
-            "MEMORY_STORE_TOKEN",
-        ],
-    )
+ext = vis.Extension(
+    name="vis-optmem",
+    description=(
+        "Permanent memory for agents: a personal memory for every session on this "
+        "machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin."
+    ),
+    version="0.8.0",
+    alias="memo",
+    prompt=_prompt,
+    ctx=_context,
+    env=[
+        "MEMORY_DIR",
+        "MEMORY_STORE",
+        "MEMORY_STORE_CONFIG",
+        "MEMORY_TEAM_DIR",
+        "MEMORY_TEAM_STORE",
+        "MEMORY_TEAM_STORE_CONFIG",
+        "MEMORY_STORE_TOKEN",
+    ],
 )
+
+for name, label, tag, build in BINDINGS:
+    ext.method(
+        getattr(Memo, name),
+        tag=tag,
+        activity=activity.Activity(
+            label=label, show_start=False, render=_render(label, build)
+        ),
+    )
+
+ext.expose(Memo(base=vis.context.workspace_root), name="memo")

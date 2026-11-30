@@ -1,12 +1,13 @@
 """The extension registers nine typed memo methods, each with an explicit activity."""
 
+import importlib.util
 import json
-import runpy
 import tomllib
 from pathlib import Path
 
-import blockether.vis.extension as vis
 import pytest
+from blockether import vis
+from blockether.vis._declare import discover
 from conftest import fill
 
 from vis_optmem import UnsafeMemory
@@ -35,22 +36,35 @@ ENV = (
 )
 
 
+def load_extension():
+    spec = importlib.util.spec_from_file_location(
+        "memo_extension", ROOT / "extension.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 @pytest.fixture
-def registered(monkeypatch):
-    extensions = []
-    monkeypatch.setattr(vis.extension, "register", extensions.append)
-    runpy.run_path(str(ROOT / "extension.py"))
-    assert len(extensions) == 1
-    return extensions[0]
+def registered():
+    return discover(load_extension())
 
 
-def activity(method):
-    return getattr(Memo, method).__vis_symbol_activity__
+def methods(spec):
+    return {item["name"]: item for item in spec["symbols"][0]["methods"]}
+
+
+def renderer(method):
+    module = load_extension()
+    label, build = next(
+        (label, build) for name, label, _, build in module.BINDINGS if name == method
+    )
+    return module._render(label, build)
 
 
 def shown(method, result):
     """The summary and the content texts of a successful call."""
-    presentation = activity(method).render(phase="success", result=result)
+    presentation = renderer(method)(phase="success", result=result)
     return presentation.summary, [part.text for part in presentation.content]
 
 
@@ -61,12 +75,14 @@ def test_registration_exports_nine_typed_methods(registered):
     assert registered.version == version
     assert tuple(registered.env) == ENV
     assert "Victor Taelin" in registered.description
-    members = registered.symbols[0].contract["members"]
+    members = [
+        item["contract"] for item in methods(registered.to_declaration()).values()
+    ]
     assert {member["name"]: member["tag"] for member in members} == {
         f"memo.{name}": tag for name, tag in TAGS.items()
     }
     vis.testing.assert_catalog(
-        vis.Catalog(registered.symbols),
+        vis.types.Catalog(registered),
         names=[f"memo.{name}" for name in TAGS],
         mutations=[f"memo.{name}" for name, tag in TAGS.items() if tag == "mutation"],
     )
@@ -87,35 +103,41 @@ def test_the_host_registration_resolves_memory_dir_and_runs_the_tools(
     monkeypatch, folder, tmp_path
 ):
     monkeypatch.setenv("MEMORY_DIR", str(tmp_path / "process"))
-    monkeypatch.setattr(vis, "_host", Host(folder))
-    monkeypatch.setattr(vis, "_registration", {"spec": None})
-    runpy.run_path(str(ROOT / "extension.py"))
-    spec = vis._registration["spec"]
+    registered = discover(load_extension(), resolve_env=Host(folder).declare_env)
+    spec = registered.to_declaration()
     assert (spec["name"], spec["alias"], spec["env"]) == (
         "vis-optmem",
         "memo",
         list(ENV),
     )
-    tools = {item["name"]: item["fn"] for item in spec["symbols"][0]["methods"]}
+    tools = {name: item["fn"] for name, item in methods(spec).items()}
     assert sorted(tools) == sorted(TAGS)
-    assert tools["init"]().is_new
-    assert tools["note"]("a fact").id == 0
-    assert tools["wake"]().lines[0].endswith(" a fact")
+    with vis.testing.LocalBackend() as backend, backend.bind(call=object()):
+        assert tools["init"]().is_new
+        assert tools["note"]("a fact").id == 0
+        assert tools["wake"]().lines[0].endswith(" a fact")
+        assert [item["summary"] for item in backend.activities] == [
+            f"Created {folder}",
+            "Saved as #0",
+            "1 line for 1 memory",
+        ]
     assert (folder / "LOG.txt").exists() and not (tmp_path / "process").exists()
 
 
 @pytest.mark.parametrize("method", TAGS)
 def test_every_activity_shows_the_end_and_keeps_the_error(registered, method):
-    declared = activity(method)
-    assert declared.label[0].isupper() and "_" not in declared.label
-    assert declared.show_start is False
-    assert declared.render(phase="start").summary == "Running"
-    failure = declared.render(phase="failure", error=ValueError("No summary at #0-1."))
-    assert (failure.headline, failure.summary) == (declared.label, "Failed")
+    declared = methods(registered.to_declaration())[method]["activity"]
+    label = declared["label"]
+    render = renderer(method)
+    assert label[0].isupper() and "_" not in label
+    assert declared["show_start"] is False
+    assert render(phase="start").summary == "Running"
+    failure = render(phase="failure", error=ValueError("No summary at #0-1."))
+    assert (failure.headline, failure.summary) == (label, "Failed")
     assert [part.text for part in failure.content] == ["No summary at #0-1."]
-    blank = declared.render(phase="failure", error=ValueError())
+    blank = render(phase="failure", error=ValueError())
     assert [part.text for part in blank.content] == ["No detail"]
-    assert declared.render(phase="success", result=None) is None
+    assert render(phase="success", result=None) is None
 
 
 def test_init_says_whether_it_created_the_folder(folder):
@@ -221,36 +243,24 @@ def test_prompt_and_context_follow_the_memory_folder(registered, folder, monkeyp
     }
 
 
-class Workspace(Host):
-    """A host with a bound session in `project`."""
-
-    def __init__(self, project):
-        super().__init__("memory")
-        self.project = project
-
-    def workspace_root(self):
-        return str(self.project)
-
-
 def test_a_relative_memory_dir_is_in_the_session_workspace(monkeypatch, tmp_path):
     # Blockether/vis-optmem#1: a relative MEMORY_DIR started at the gateway directory.
-    project = tmp_path / "project"
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(vis, "_host", Workspace(project))
-    monkeypatch.setattr(vis, "_registration", {"spec": None})
-    runpy.run_path(str(ROOT / "extension.py"))
-    spec = vis._registration["spec"]
-    tools = {item["name"]: item["fn"] for item in spec["symbols"][0]["methods"]}
-    assert tools["init"]().path == str(project / "memory")
-    tools["note"]("a fact")
-    assert spec["ctx"]({"cwd": str(project)})["memo"]["personal"] == {
-        "memories": 1,
-        "summaries_due": 0,
-        "max_bytes": 340,
-    }
-    assert "one line of at most 340 bytes" in spec["prompt"]({"cwd": str(project)})
-    assert spec["ctx"]({})["memo"]["personal"]["store"] == "missing"
-    assert not (tmp_path / "memory").exists()
+    monkeypatch.setenv("MEMORY_DIR", "memory")
+    spec = discover(load_extension()).to_declaration()
+    tools = {name: item["fn"] for name, item in methods(spec).items()}
+    with vis.testing.LocalBackend() as backend, backend.bind(session_id="memo"):
+        project = vis.context.workspace_root()
+        assert tools["init"]().path == str(project / "memory")
+        tools["note"]("a fact")
+        assert spec["ctx"]({"cwd": str(project)})["memo"]["personal"] == {
+            "memories": 1,
+            "summaries_due": 0,
+            "max_bytes": 340,
+        }
+        assert "one line of at most 340 bytes" in spec["prompt"]({"cwd": str(project)})
+        assert spec["ctx"]({})["memo"]["personal"]["store"] == "missing"
+        assert not (tmp_path / "memory").exists()
 
 
 def test_the_context_and_the_activity_show_the_memory_for_team(
@@ -315,13 +325,15 @@ def test_the_prompt_asks_for_safe_english_memories_with_context(registered, memo
     )
     with pytest.raises(UnsafeMemory) as refused:
         memo.note("the deploy is bullshit")
-    failure = activity("note").render(phase="failure", error=refused.value)
+    failure = renderer("note")(phase="failure", error=refused.value)
     assert (failure.summary, failure.content[0].text) == ("Failed", str(refused.value))
     assert "bullshit" not in failure.content[0].text
 
 
 def test_every_parameter_is_described_and_scope_lists_its_values(registered):
-    members = registered.symbols[0].contract["members"]
+    members = [
+        item["contract"] for item in methods(registered.to_declaration()).values()
+    ]
     for member in members:
         for parameter in member["parameters"]:
             described = parameter["type"].get("description", "")
