@@ -1,7 +1,10 @@
 """Vis entry point. The memory operations live in vis_optmem."""
 
+from collections.abc import Callable
+
 from blockether import vis
 from blockether.vis import activity
+from blockether.vis.types import ToolTag
 
 from vis_optmem.memo import TEAM, Memo, MemoryNotSet, status
 from vis_optmem.store import SIZES
@@ -136,7 +139,7 @@ def _import(result):
     return f"Imported {added}, #{result.first} to #{result.last}{due}", ""
 
 
-BINDINGS = (
+BINDINGS: tuple[tuple[str, str, ToolTag, Callable], ...] = (
     ("init", "Create memory store", "mutation", _init),
     ("wake", "Read memory", "observation", _wake),
     ("note", "Save memory", "mutation", _note),
