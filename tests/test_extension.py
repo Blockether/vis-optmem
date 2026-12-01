@@ -33,6 +33,9 @@ ENV = (
     "MEMORY_TEAM_STORE",
     "MEMORY_TEAM_STORE_CONFIG",
     "MEMORY_STORE_TOKEN",
+    # The tools set the output language of a memory that holds no stored language.
+    "MEMORY_LANGUAGE",
+    "MEMORY_TEAM_LANGUAGE",
 )
 
 

@@ -192,7 +192,7 @@ ext = vis.Extension(
         "Permanent memory for agents: a personal memory for every session on this "
         "machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin."
     ),
-    version="0.8.0",
+    version="0.8.1",
     alias="memo",
     prompt=_prompt,
     ctx=_context,
@@ -204,6 +204,8 @@ ext = vis.Extension(
         "MEMORY_TEAM_STORE",
         "MEMORY_TEAM_STORE_CONFIG",
         "MEMORY_STORE_TOKEN",
+        "MEMORY_LANGUAGE",
+        "MEMORY_TEAM_LANGUAGE",
     ],
 )
 

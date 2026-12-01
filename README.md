@@ -4,6 +4,8 @@ Give [Vis](https://github.com/Blockether/vis) agents permanent personal or team 
 
 ## Install
 
+Requires Vis (`vis-agent`) 0.8.0 or newer and Python 3.12 or newer.
+
 ```bash
 vis-agent extension install 'blockether/vis-optmem' --global --trust
 ```
@@ -27,6 +29,32 @@ Ask the agent in chat to remember a decision or find a fact from an earlier sess
 | `memo.import_memories` | Add lines in `YYYY-MM-DD text` format. |
 
 Tools use `scope="personal"` by default. Use `scope="team"` for shared facts. `memo.recall` also accepts `scope="all"` to search both memories. See the [memory guide](docs/memory.md) for summary rules or the [search reference](docs/search.md) for examples.
+
+## From your code
+
+`py3` calls the tools as `await memo.wake()`. The SDK calls are synchronous and work inside a Vis extension callback:
+
+```python
+from blockether import vis
+
+
+class ProjectNotes:
+    """Keep the notes of one project in the personal memory."""
+
+    def remember(self, line: str) -> str:
+        """Save one fact about the project. Returns what the memory saved."""
+        return vis.tools.memo.note(line).text
+
+    def recall(self, about: str) -> str:
+        """Read what the memory knows about `about`."""
+        return vis.tools.memo.recall(about=about).text
+
+
+ext = vis.Extension("project-notes", description="Project notes in the Vis memory.")
+ext.expose(ProjectNotes(), name="project_notes")
+```
+
+`vis.tools.memo` raises `vis.errors.NoCall` in code that Vis does not call, and `vis.errors.NotBound` outside Vis.
 
 ## Configuration
 
