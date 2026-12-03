@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+babashka/.clj-kondo/.cache/
 *.log
 node_modules/
 .wrangler/

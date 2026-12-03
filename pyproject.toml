@@ -16,7 +16,7 @@ OptMem = "https://github.com/VictorTaelin/OptMem"
 default-groups = []
 
 [dependency-groups]
-dev = ["pytest>=9", "ruff>=0.14"]
+dev = ["jsonschema>=4.23,<5", "pytest>=9", "ruff>=0.14"]
 
 [tool.vis]
 category = "tools"

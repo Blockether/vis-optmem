@@ -1,0 +1,154 @@
+{
+  "import": "2000-01-01 Cache checks use a dry run.\n2000-01-02 The staging database uses port 5432.\n",
+  "calls": [
+    {
+      "tool": "init",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "wake",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "config",
+      "args": [],
+      "options": {
+        "changes": {
+          "PART_LINES": 1,
+          "WAKE_LINES": 2
+        }
+      }
+    },
+    {
+      "tool": "import_memories",
+      "args": [
+        "<import>"
+      ],
+      "options": {}
+    },
+    {
+      "tool": "note",
+      "args": [
+        "  Use a green or blue deployment.  "
+      ],
+      "options": {}
+    },
+    {
+      "tool": "wake",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "nap",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "nap",
+      "args": [],
+      "options": {
+        "block": "0-1",
+        "summary": "The cache and the database use different settings."
+      }
+    },
+    {
+      "tool": "wake",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "wake",
+      "args": [],
+      "options": {
+        "part": 2,
+        "at": 3
+      }
+    },
+    {
+      "tool": "zoom",
+      "args": [
+        "#0-1"
+      ],
+      "options": {}
+    },
+    {
+      "tool": "note",
+      "args": [
+        "The production gateway uses port 8450."
+      ],
+      "options": {
+        "scope": "team"
+      }
+    },
+    {
+      "tool": "recall",
+      "args": [],
+      "options": {
+        "pattern": "green|cache|gateway",
+        "about": "database cache",
+        "scope": "all"
+      }
+    },
+    {
+      "tool": "forget",
+      "args": [
+        "0-1"
+      ],
+      "options": {}
+    },
+    {
+      "tool": "config",
+      "args": [],
+      "options": {
+        "changes": {
+          "PART_LINES": null
+        }
+      }
+    },
+    {
+      "tool": "init",
+      "args": [],
+      "options": {}
+    },
+    {
+      "tool": "note",
+      "args": [
+        "Use a green or blue deployment."
+      ],
+      "options": {
+        "force": true
+      }
+    },
+    {
+      "tool": "nap",
+      "args": [],
+      "options": {
+        "block": "0-1",
+        "summary": "The cache and database settings differ."
+      }
+    },
+    {
+      "tool": "nap",
+      "args": [],
+      "options": {
+        "block": "2-3",
+        "summary": "Deploy with the blue-green system."
+      }
+    },
+    {
+      "tool": "nap",
+      "args": [],
+      "options": {
+        "block": "0-3",
+        "summary": "Deployment, cache and database notes."
+      }
+    },
+    {
+      "tool": "wake",
+      "args": [],
+      "options": {}
+    }
+  ]
+}
