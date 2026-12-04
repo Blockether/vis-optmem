@@ -23,8 +23,16 @@ from vis_optmem.store import FileStore
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = json.loads((ROOT / "vis-extension.json").read_text())
+
+
+def package_result(result):
+    """Give the result validator the package definitions."""
+    return {**result, "$defs": CONTRACT["$defs"]}
+
+
 RESULTS = {
-    tool["id"]: Draft202012Validator(tool["result"]) for tool in CONTRACT["tools"]
+    tool["id"]: Draft202012Validator(package_result(tool["result"]))
+    for tool in CONTRACT["tools"]
 }
 BB = ["bb", "-cp", "src:test:test-resources", "-m", "vis-optmem.bridge"]
 REQUIRES_BB = pytest.mark.skipif(not shutil.which("bb"), reason="Install Babashka.")
@@ -44,7 +52,7 @@ def test_contract_matches_python():
             assert declared["required"] == (actual.default is inspect.Parameter.empty)
             if not declared["required"]:
                 assert declared["default"] == actual.default
-        Draft202012Validator.check_schema(tool["result"])
+        Draft202012Validator.check_schema(package_result(tool["result"]))
 
 
 def test_vis_validates_the_extension_contract():

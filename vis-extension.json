@@ -1,1 +1,719 @@
-{"alias":"memo","category":"tools","contract_version":2,"description":"Permanent memory for agents: a personal memory for every session on this machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin.","env":["MEMORY_DIR","MEMORY_STORE","MEMORY_STORE_CONFIG","MEMORY_TEAM_DIR","MEMORY_TEAM_STORE","MEMORY_TEAM_STORE_CONFIG","MEMORY_STORE_TOKEN","MEMORY_LANGUAGE","MEMORY_TEAM_LANGUAGE"],"implementations":{"babashka":{"entry":"babashka\/extension.bb","ns":"vis-optmem.extension"},"python":{"entry":"extension.py"}},"name":"vis-optmem","prompts":{"babashka":"Memo decisions. Never edit memory files. Print :text from each result and follow it.\nSTART: If this session is a subagent, do not use memo. Otherwise run (println (:text (memo\/wake {}))) before work. Follow Next until awake. Never wake team memory.\nPLAN or choose tools: search first. Example: (memo\/recall {:pattern \"postgres|migration\" :about \"change a database schema safely\" :scope \"all\"}).\nNEW lasting fact: If memo\/note is not available, do not save new facts or bypass the limit. Use (memo\/note memory {}) for user facts, preferences, project decisions and results.\n- Team: If a team store is set, use (memo\/note memory {:scope \"team\"}) only for general knowledge that stays useful in other projects and is safe for everyone. Name the technology, problem and fix. Omit local paths and session details.\nWRITE: One fact once, one line of at most 340 bytes by default. For work, include the task key, the environment, the repository and the short commit SHA (7 characters) when applicable. On a duplicate, save only new information. Use :force true only for a different fact.\nREAD-ONLY: If the store refuses a write as read-only, read or search only. Do not retry or redirect the write.\nSUMMARY due: Run the requested memo\/nap call before other work.\nALWAYS: Write in English and in professional language: translate memory, summary, pattern and about. Never save secrets. memo\/note and memo\/nap refuse a line that looks like a secret or has profanity. Omit the value.","python":"Memo decisions. Never edit memory files. Print each result.text and follow it.\nSTART: If session[\"agent\"][\"role\"] == \"subagent\", stop. Do not use memo. Otherwise run print((await memo.wake()).text) before work. Follow Next until awake. Never wake team memory.\nPLAN or choose tools: search first. Example: memo.recall(r\"postgres|migration\", about=\"change a database schema safely\", scope=\"all\").\nNEW lasting fact: Check `callable(getattr(memo, \"note\", None))`. If false, do not save new facts or bypass the limit. Otherwise choose one memory:\n- Personal by default: memo.note(memory) for user facts, preferences, project decisions and results.\n- Team: If a team store is set, use memo.note(memory, scope=\"team\") only for general knowledge that stays useful in other projects and is safe for everyone. Name the technology, problem and fix. Omit local paths and session details.\nWRITE: One fact once, one line of at most 340 bytes. For work, include the task key, the environment, the repository and the short commit SHA (7 characters) when applicable. On a duplicate, save only new information. Use force=True only for a different fact.\nREAD-ONLY: If the store refuses a write as read-only, read or search only. Do not retry or redirect the write.\nSUMMARY due: Run the requested memo.nap call before other work.\nALWAYS: Write in English and in professional language: translate memory, summary, pattern and about. Never save secrets. memo.note and memo.nap refuse a line that looks like a secret or has profanity. Omit the value.\nOther tools: apropos(r\"^memo\\.\")."},"tools":[{"doc":"Create a memory when it does not exist. Calling it again changes nothing.\n\nEvery other tool also creates a missing memory, so a first ``wake`` or\n``note`` works without it. Call it to see where the memory is.","handler":"init","id":"init","parameters":[{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"is_new":{"description":"True when this call created the memory.","type":"boolean"},"memories":{"description":"Number of memories.","type":"integer"},"path":{"description":"Where the memory is: its folder, or the place of a custom store.","type":"string"},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: whether the memory is new, and where it is.","type":"string"}},"required":["text","path","memories","is_new","scope"],"type":"object"},"tag":"mutation"},{"doc":"Read a memory: recent memories in full, older periods as summaries.\n\nRead the personal memory at the start of each session. Search the team\nmemory with memo.recall() instead of reading it. A large memory comes in parts that each fit one print, and each part gives the\ncall for the next one. When the read needs a summary that is not written\nyet, the result has no lines and asks for that summary first.","handler":"wake","id":"wake","parameters":[{"default":1,"doc":"Part to read, from 1. Each part fits one print and names the next call.","name":"part","required":false,"type":"integer"},{"default":null,"doc":"Memory count of part 1. Copy it from the Next: call. Leave it out for part 1.","name":"at","required":false,"type":["integer","null"]},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"at":{"description":"Number of memories that this read covers. Give it for the next part.","type":"integer"},"is_awake":{"description":"True when the read is complete.","type":"boolean"},"lines":{"description":"Memory lines of this part, oldest first. Empty when wake needs a summary first.","items":{"type":"string"},"type":"array"},"part":{"description":"Number of this part, from 1.","type":"integer"},"parts":{"description":"Number of parts. 0 when wake needs a summary first.","type":"integer"},"request":{"anyOf":[{"additionalProperties":false,"properties":{"block":{"description":"Block to summarize, both ends included, for example 16-31.","type":"string"},"max_bytes":{"description":"Longest summary, in UTF-8 bytes.","type":"integer"},"remaining":{"description":"Summaries that are due after this one.","type":"integer"},"sources":{"description":"Lines to summarize: the memories, or the summaries of the two halves.","items":{"type":"string"},"type":"array"},"text":{"description":"The request as instructions, with the call that saves it.","type":"string"}},"required":["block","sources","max_bytes","remaining","text"],"type":"object"},{"type":"null"}],"description":"A summary that is due. When lines is empty, wake needs it first."},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: the memory lines and the next step.","type":"string"}},"required":["text","lines","part","parts","at","is_awake","request","scope"],"type":"object"},"tag":"observation"},{"doc":"Save one fact as a new memory, with the date of today.\n\nA saved memory never changes and nothing removes it, so save only facts of\nlasting value. Save to ``scope=\"team\"`` only general knowledge that\nevery person may read. When a memory already says almost the same, the\nnote is refused with that memory, so the same fact is not saved twice.\nA note that seems to hold a secret or has profanity is refused, in every\nmemory, and so is a note in another language when the memory keeps one.\nA note at most 2 bytes too long is cut to the limit. The result can ask\nfor a summary: save it with memo.nap() before your next action.","handler":"note","id":"note","parameters":[{"doc":"One fact on one line, at most ENTRY_CHARS bytes (340 by default). It can never change.","name":"memory","required":true,"type":"string"},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"},{"default":false,"doc":"True saves the note even when a memory says almost the same. Use it only for a different fact.","name":"force","required":false,"type":"boolean"}],"result":{"additionalProperties":false,"properties":{"date":{"description":"Date of the new memory, as YYYY-MM-DD.","type":"string"},"id":{"description":"Id of the new memory.","type":"integer"},"memory":{"description":"The saved memory, without outer whitespace.","type":"string"},"request":{"anyOf":[{"additionalProperties":false,"properties":{"block":{"description":"Block to summarize, both ends included, for example 16-31.","type":"string"},"max_bytes":{"description":"Longest summary, in UTF-8 bytes.","type":"integer"},"remaining":{"description":"Summaries that are due after this one.","type":"integer"},"sources":{"description":"Lines to summarize: the memories, or the summaries of the two halves.","items":{"type":"string"},"type":"array"},"text":{"description":"The request as instructions, with the call that saves it.","type":"string"}},"required":["block","sources","max_bytes","remaining","text"],"type":"object"},{"type":"null"}],"description":"A summary that is due now."},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: the new id and any summary that is due.","type":"string"}},"required":["text","id","date","memory","request","scope"],"type":"object"},"tag":"mutation"},{"doc":"Save a summary that a result asked for, and get the next request.\n\nWithout arguments, it shows the next summary that is due. Summaries are\nsaved in a fixed order, so a block other than the next one is refused.\nWhen another session saved the summary first, that summary stays. A summary\nthat seems to hold a secret, has profanity or is in another language than the\nmemory keeps is refused. A summary at most 2 bytes too long is cut to the limit.","handler":"nap","id":"nap","parameters":[{"default":null,"doc":"Block that the request names, like \"16-31\". Leave out both arguments to see the next request.","name":"block","required":false,"type":["string","null"]},{"default":null,"doc":"One line that summarizes the block, from the lines of the request only.","name":"summary","required":false,"type":["string","null"]},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"request":{"anyOf":[{"additionalProperties":false,"properties":{"block":{"description":"Block to summarize, both ends included, for example 16-31.","type":"string"},"max_bytes":{"description":"Longest summary, in UTF-8 bytes.","type":"integer"},"remaining":{"description":"Summaries that are due after this one.","type":"integer"},"sources":{"description":"Lines to summarize: the memories, or the summaries of the two halves.","items":{"type":"string"},"type":"array"},"text":{"description":"The request as instructions, with the call that saves it.","type":"string"}},"required":["block","sources","max_bytes","remaining","text"],"type":"object"},{"type":"null"}],"description":"The next summary that is due, or None."},"saved":{"description":"Block whose summary this call saved, or None.","type":["string","null"]},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"summary":{"description":"The saved summary, or None.","type":["string","null"]},"text":{"description":"What to read: the result and the next request.","type":"string"}},"required":["text","saved","summary","request","scope"],"type":"object"},"tag":"mutation"},{"doc":"Search the memories with a regular expression, by meaning, or both.\n\n``pattern`` finds the memories that contain its words exactly. It reads\nthe memories, not the summaries, so it can also find an id or a date.\nWhen the matches do not fit one print, the result keeps the newest ones\nand gives the total.\n\n``about`` finds up to 10 related memories, best first, also when they use\nother words. The store decides how. The default store ranks memories by\nthe words that they share with ``about``.\n\n``scope=\"all\"`` searches the personal memory and the team memory\nin one call. Each line then starts with its memory, like ``[team]``.","handler":"recall","id":"recall","parameters":[{"default":null,"doc":"Regular expression, matched without case against \"#id date text\", like r\"postgres|migration\".","name":"pattern","required":false,"type":["string","null"]},{"default":null,"doc":"Plain words about the topic, like \"change a database schema safely\". Finds related memories by meaning.","name":"about","required":false,"type":["string","null"]},{"default":"personal","doc":"Which memory to search: \"personal\" (the default), \"team\", or \"all\" for both at once.","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"about":{"description":"The query for related memories, or None.","type":["string","null"]},"matches":{"description":"The newest matching memories that fit one print, oldest first.","items":{"type":"string"},"type":"array"},"pattern":{"description":"The regular expression, matched without case, or None.","type":["string","null"]},"related":{"description":"Memories related to about, best first.","items":{"type":"string"},"type":"array"},"scope":{"description":"The memory: personal, team or all.","enum":["personal","team","all"],"type":"string"},"text":{"description":"What to read: the matching and the related memories.","type":"string"},"total":{"description":"Number of all matching memories.","type":"integer"}},"required":["text","pattern","matches","total","scope","about","related"],"type":"object"},"tag":"observation"},{"doc":"Open a summary into its two halves, to see its detail.\n\nEach half is a summary, or the memory itself when the half holds one\nmemory. Zoom into a half again to go down to single memories.","handler":"zoom","id":"zoom","parameters":[{"doc":"A block of memories, both ends included, like \"16-31\". Copy it from a summary line.","name":"block","required":true,"type":"string"},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"block":{"description":"The opened block, both ends included.","type":"string"},"halves":{"description":"A summary, or a memory when a half holds one. A half after the newest memory is absent.","items":{"type":"string"},"type":"array"},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: the two halves.","type":"string"}},"required":["text","block","halves","scope"],"type":"object"},"tag":"observation"},{"doc":"Drop a wrong summary and every summary that depends on it.\n\nThe memories stay. Later summaries of the same sizes are dropped too, and\nmemo.nap() then asks for each of them again.","handler":"forget","id":"forget","parameters":[{"doc":"A block of memories, both ends included, like \"16-31\". Copy it from a summary line.","name":"block","required":true,"type":"string"},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"blocks":{"description":"Dropped blocks, smallest first.","items":{"type":"string"},"type":"array"},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: the result and the next step.","type":"string"}},"required":["text","blocks","scope"],"type":"object"},"tag":"mutation"},{"doc":"Show the sizes of a memory, or change them.\n\nSizes only choose what wake shows and how long a line can be, so a change\nrewrites no memory.","handler":"config","id":"config","parameters":[{"default":null,"doc":"Size names and new values, like {\"WAKE_LINES\": 128}. None as a value restores the default. Leave it out to only show the sizes.","name":"changes","required":false,"type":["object","null"]},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"changed":{"description":"Names that this call changed.","items":{"type":"string"},"type":"array"},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"sizes":{"description":"Every size.","items":{"additionalProperties":false,"properties":{"default":{"description":"Value when the config file does not set it.","type":"integer"},"meaning":{"description":"What the size controls.","type":"string"},"name":{"description":"Name in the config file.","type":"string"},"value":{"description":"Value in use.","type":"integer"}},"required":["name","value","default","meaning"],"type":"object"},"type":"array"},"text":{"description":"What to read: one size on each line.","type":"string"}},"required":["text","sizes","changed","scope"],"type":"object"},"tag":"mutation"},{"doc":"Add dated memories from a file, to start a memory from older records.\n\nThe dates must not go back in time, also not before the newest memory.\nEmpty lines are skipped. When one line is wrong, nothing is added.","handler":"import-memories","id":"import_memories","parameters":[{"doc":"UTF-8 file with one \"YYYY-MM-DD text\" line for each memory.","name":"path","required":true,"type":"string"},{"default":"personal","doc":"Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).","name":"scope","required":false,"type":"string"}],"result":{"additionalProperties":false,"properties":{"due":{"description":"Number of summaries that are due.","type":"integer"},"first":{"description":"Id of the first imported memory.","type":"integer"},"last":{"description":"Id of the last imported memory.","type":"integer"},"scope":{"description":"The memory: personal or team.","enum":["personal","team"],"type":"string"},"text":{"description":"What to read: the new ids and the summaries that are due.","type":"string"}},"required":["text","first","last","due","scope"],"type":"object"},"tag":"mutation"}],"version":"0.8.1"}
+{
+  "contract_version": 2,
+  "name": "vis-optmem",
+  "version": "0.8.1",
+  "description": "Permanent memory for agents: a personal memory for every session on this machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin.",
+  "category": "tools",
+  "alias": "memo",
+  "prompts": {
+    "babashka": "Memo decisions. Never edit memory files. Print :text from each result and follow it.\nSTART: If this session is a subagent, do not use memo. Otherwise run (println (:text (memo/wake {}))) before work. Follow Next until awake. Never wake team memory.\nPLAN or choose tools: search first. Example: (memo/recall {:pattern \"postgres|migration\" :about \"change a database schema safely\" :scope \"all\"}).\nNEW lasting fact: If memo/note is not available, do not save new facts or bypass the limit. Use (memo/note memory {}) for user facts, preferences, project decisions and results.\n- Team: If a team store is set, use (memo/note memory {:scope \"team\"}) only for general knowledge that stays useful in other projects and is safe for everyone. Name the technology, problem and fix. Omit local paths and session details.\nWRITE: One fact once, one line of at most 340 bytes by default. For work, include the task key, the environment, the repository and the short commit SHA (7 characters) when applicable. On a duplicate, save only new information. Use :force true only for a different fact.\nREAD-ONLY: If the store refuses a write as read-only, read or search only. Do not retry or redirect the write.\nSUMMARY due: Run the requested memo/nap call before other work.\nALWAYS: Write in English and in professional language: translate memory, summary, pattern and about. Never save secrets. memo/note and memo/nap refuse a line that looks like a secret or has profanity. Omit the value.",
+    "python": "Memo decisions. Never edit memory files. Print each result.text and follow it.\nSTART: If session[\"agent\"][\"role\"] == \"subagent\", stop. Do not use memo. Otherwise run print((await memo.wake()).text) before work. Follow Next until awake. Never wake team memory.\nPLAN or choose tools: search first. Example: memo.recall(r\"postgres|migration\", about=\"change a database schema safely\", scope=\"all\").\nNEW lasting fact: Check `callable(getattr(memo, \"note\", None))`. If false, do not save new facts or bypass the limit. Otherwise choose one memory:\n- Personal by default: memo.note(memory) for user facts, preferences, project decisions and results.\n- Team: If a team store is set, use memo.note(memory, scope=\"team\") only for general knowledge that stays useful in other projects and is safe for everyone. Name the technology, problem and fix. Omit local paths and session details.\nWRITE: One fact once, one line of at most 340 bytes. For work, include the task key, the environment, the repository and the short commit SHA (7 characters) when applicable. On a duplicate, save only new information. Use force=True only for a different fact.\nREAD-ONLY: If the store refuses a write as read-only, read or search only. Do not retry or redirect the write.\nSUMMARY due: Run the requested memo.nap call before other work.\nALWAYS: Write in English and in professional language: translate memory, summary, pattern and about. Never save secrets. memo.note and memo.nap refuse a line that looks like a secret or has profanity. Omit the value.\nOther tools: apropos(r\"^memo\\.\")."
+  },
+  "env": [
+    "MEMORY_DIR",
+    "MEMORY_STORE",
+    "MEMORY_STORE_CONFIG",
+    "MEMORY_TEAM_DIR",
+    "MEMORY_TEAM_STORE",
+    "MEMORY_TEAM_STORE_CONFIG",
+    "MEMORY_STORE_TOKEN",
+    "MEMORY_LANGUAGE",
+    "MEMORY_TEAM_LANGUAGE"
+  ],
+  "tools": [
+    {
+      "doc": "Create a memory when it does not exist. Calling it again changes nothing.\n\nEvery other tool also creates a missing memory, so a first ``wake`` or\n``note`` works without it. Call it to see where the memory is.",
+      "id": "init",
+      "parameters": [
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "is_new": {
+            "description": "True when this call created the memory.",
+            "type": "boolean"
+          },
+          "memories": {
+            "description": "Number of memories.",
+            "type": "integer"
+          },
+          "path": {
+            "description": "Where the memory is: its folder, or the place of a custom store.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: whether the memory is new, and where it is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "path",
+          "memories",
+          "is_new",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Read a memory: recent memories in full, older periods as summaries.\n\nRead the personal memory at the start of each session. Search the team\nmemory with memo.recall() instead of reading it. A large memory comes in parts that each fit one print, and each part gives the\ncall for the next one. When the read needs a summary that is not written\nyet, the result has no lines and asks for that summary first.",
+      "id": "wake",
+      "parameters": [
+        {
+          "default": 1,
+          "doc": "Part to read, from 1. Each part fits one print and names the next call.",
+          "name": "part",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "doc": "Memory count of part 1. Copy it from the Next: call. Leave it out for part 1.",
+          "name": "at",
+          "required": false,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "Number of memories that this read covers. Give it for the next part.",
+            "type": "integer"
+          },
+          "is_awake": {
+            "description": "True when the read is complete.",
+            "type": "boolean"
+          },
+          "lines": {
+            "description": "Memory lines of this part, oldest first. Empty when wake needs a summary first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "part": {
+            "description": "Number of this part, from 1.",
+            "type": "integer"
+          },
+          "parts": {
+            "description": "Number of parts. 0 when wake needs a summary first.",
+            "type": "integer"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/summary_request"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A summary that is due. When lines is empty, wake needs it first."
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the memory lines and the next step.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "lines",
+          "part",
+          "parts",
+          "at",
+          "is_awake",
+          "request",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "Save one fact as a new memory, with the date of today.\n\nA saved memory never changes and nothing removes it, so save only facts of\nlasting value. Save to ``scope=\"team\"`` only general knowledge that\nevery person may read. When a memory already says almost the same, the\nnote is refused with that memory, so the same fact is not saved twice.\nA note that seems to hold a secret or has profanity is refused, in every\nmemory, and so is a note in another language when the memory keeps one.\nA note at most 2 bytes too long is cut to the limit. The result can ask\nfor a summary: save it with memo.nap() before your next action.",
+      "id": "note",
+      "parameters": [
+        {
+          "doc": "One fact on one line, at most ENTRY_CHARS bytes (340 by default). It can never change.",
+          "name": "memory",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "default": false,
+          "doc": "True saves the note even when a memory says almost the same. Use it only for a different fact.",
+          "name": "force",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "Date of the new memory, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the new memory.",
+            "type": "integer"
+          },
+          "memory": {
+            "description": "The saved memory, without outer whitespace.",
+            "type": "string"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/summary_request"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A summary that is due now."
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the new id and any summary that is due.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "id",
+          "date",
+          "memory",
+          "request",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Save a summary that a result asked for, and get the next request.\n\nWithout arguments, it shows the next summary that is due. Summaries are\nsaved in a fixed order, so a block other than the next one is refused.\nWhen another session saved the summary first, that summary stays. A summary\nthat seems to hold a secret, has profanity or is in another language than the\nmemory keeps is refused. A summary at most 2 bytes too long is cut to the limit.",
+      "id": "nap",
+      "parameters": [
+        {
+          "default": null,
+          "doc": "Block that the request names, like \"16-31\". Leave out both arguments to see the next request.",
+          "name": "block",
+          "required": false,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": null,
+          "doc": "One line that summarizes the block, from the lines of the request only.",
+          "name": "summary",
+          "required": false,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/summary_request"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next summary that is due, or None."
+          },
+          "saved": {
+            "description": "Block whose summary this call saved, or None.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "The saved summary, or None.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "What to read: the result and the next request.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "saved",
+          "summary",
+          "request",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Search the memories with a regular expression, by meaning, or both.\n\n``pattern`` finds the memories that contain its words exactly. It reads\nthe memories, not the summaries, so it can also find an id or a date.\nWhen the matches do not fit one print, the result keeps the newest ones\nand gives the total.\n\n``about`` finds up to 10 related memories, best first, also when they use\nother words. The store decides how. The default store ranks memories by\nthe words that they share with ``about``.\n\n``scope=\"all\"`` searches the personal memory and the team memory\nin one call. Each line then starts with its memory, like ``[team]``.",
+      "id": "recall",
+      "parameters": [
+        {
+          "default": null,
+          "doc": "Regular expression, matched without case against \"#id date text\", like r\"postgres|migration\".",
+          "name": "pattern",
+          "required": false,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": null,
+          "doc": "Plain words about the topic, like \"change a database schema safely\". Finds related memories by meaning.",
+          "name": "about",
+          "required": false,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory to search: \"personal\" (the default), \"team\", or \"all\" for both at once.",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "description": "The query for related memories, or None.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matches": {
+            "description": "The newest matching memories that fit one print, oldest first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "pattern": {
+            "description": "The regular expression, matched without case, or None.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "related": {
+            "description": "Memories related to about, best first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "The memory: personal, team or all.",
+            "enum": [
+              "personal",
+              "team",
+              "all"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the matching and the related memories.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Number of all matching memories.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "pattern",
+          "matches",
+          "total",
+          "scope",
+          "about",
+          "related"
+        ],
+        "type": "object"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "Open a summary into its two halves, to see its detail.\n\nEach half is a summary, or the memory itself when the half holds one\nmemory. Zoom into a half again to go down to single memories.",
+      "id": "zoom",
+      "parameters": [
+        {
+          "doc": "A block of memories, both ends included, like \"16-31\". Copy it from a summary line.",
+          "name": "block",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "description": "The opened block, both ends included.",
+            "type": "string"
+          },
+          "halves": {
+            "description": "A summary, or a memory when a half holds one. A half after the newest memory is absent.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the two halves.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "block",
+          "halves",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "observation"
+    },
+    {
+      "doc": "Drop a wrong summary and every summary that depends on it.\n\nThe memories stay. Later summaries of the same sizes are dropped too, and\nmemo.nap() then asks for each of them again.",
+      "id": "forget",
+      "parameters": [
+        {
+          "doc": "A block of memories, both ends included, like \"16-31\". Copy it from a summary line.",
+          "name": "block",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "description": "Dropped blocks, smallest first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the result and the next step.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "blocks",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Show the sizes of a memory, or change them.\n\nSizes only choose what wake shows and how long a line can be, so a change\nrewrites no memory.",
+      "id": "config",
+      "parameters": [
+        {
+          "default": null,
+          "doc": "Size names and new values, like {\"WAKE_LINES\": 128}. None as a value restores the default. Leave it out to only show the sizes.",
+          "name": "changes",
+          "required": false,
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "description": "Names that this call changed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "sizes": {
+            "description": "Every size.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "default": {
+                  "description": "Value when the config file does not set it.",
+                  "type": "integer"
+                },
+                "meaning": {
+                  "description": "What the size controls.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Name in the config file.",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "Value in use.",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "value",
+                "default",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "What to read: one size on each line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sizes",
+          "changed",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    },
+    {
+      "doc": "Add dated memories from a file, to start a memory from older records.\n\nThe dates must not go back in time, also not before the newest memory.\nEmpty lines are skipped. When one line is wrong, nothing is added.",
+      "id": "import_memories",
+      "parameters": [
+        {
+          "doc": "UTF-8 file with one \"YYYY-MM-DD text\" line for each memory.",
+          "name": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "default": "personal",
+          "doc": "Which memory: \"personal\" (yours, the default) or \"team\" (shared by every person).",
+          "name": "scope",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "result": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "description": "Number of summaries that are due.",
+            "type": "integer"
+          },
+          "first": {
+            "description": "Id of the first imported memory.",
+            "type": "integer"
+          },
+          "last": {
+            "description": "Id of the last imported memory.",
+            "type": "integer"
+          },
+          "scope": {
+            "description": "The memory: personal or team.",
+            "enum": [
+              "personal",
+              "team"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "What to read: the new ids and the summaries that are due.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "first",
+          "last",
+          "due",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "tag": "mutation"
+    }
+  ],
+  "$defs": {
+    "summary_request": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "description": "Block to summarize, both ends included, for example 16-31.",
+          "type": "string"
+        },
+        "max_bytes": {
+          "description": "Longest summary, in UTF-8 bytes.",
+          "type": "integer"
+        },
+        "remaining": {
+          "description": "Summaries that are due after this one.",
+          "type": "integer"
+        },
+        "sources": {
+          "description": "Lines to summarize: the memories, or the summaries of the two halves.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "description": "The request as instructions, with the call that saves it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "block",
+        "sources",
+        "max_bytes",
+        "remaining",
+        "text"
+      ],
+      "type": "object"
+    }
+  },
+  "implementations": {
+    "babashka": {
+      "entry": "babashka/extension.bb",
+      "ns": "vis-optmem.extension"
+    },
+    "python": {
+      "entry": "extension.py"
+    }
+  }
+}

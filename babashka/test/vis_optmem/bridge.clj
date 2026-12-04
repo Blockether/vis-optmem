@@ -10,12 +10,22 @@
         (sequential? data) (mapv wire data)
         :else data))
 
+(defn- declared-tools []
+  (load-file "extension.bb")
+  (let [contract (json/parse-string (slurp "../vis-extension.json" :encoding "UTF-8") true)
+        ns-name (symbol (get-in contract [:implementations :babashka :ns]))]
+    (into {}
+          (for [{:keys [id handler]} (:tools contract)
+                :let [id (str/replace id "_" "-")
+                      handler-var (ns-resolve ns-name (symbol (or handler id)))]]
+            [(keyword id) handler-var]))))
+
 (defn -main [& [command path]]
   (if (= "hold-lock" command)
     (do (println "start") (flush)
         (files/locked path (fn [] (println "locked") (flush) (read-line))))
     (let [{:strs [workspace environment calls]} (json/parse-string-strict (slurp *in*)),
-          vars (into {} (map (juxt :id :fn)) (get-in (load-file "extension.bb") [:vis/extension :tools]))]
+          vars (declared-tools)]
       (binding [vis/*host-call* (fn [op arg]
                                   (case op :workspace-root workspace :env (get environment arg)))]
         (println (json/generate-string
