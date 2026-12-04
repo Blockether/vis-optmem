@@ -1,10 +1,7 @@
 """Vis entry point. The memory operations live in vis_optmem."""
 
-from collections.abc import Callable
-
 from blockether import vis
 from blockether.vis import activity
-from blockether.vis.types import ToolTag
 
 from vis_optmem.memo import TEAM, Memo, MemoryNotSet, status
 from vis_optmem.store import SIZES
@@ -139,19 +136,6 @@ def _import(result):
     return f"Imported {added}, #{result.first} to #{result.last}{due}", ""
 
 
-BINDINGS: tuple[tuple[str, str, ToolTag, Callable], ...] = (
-    ("init", "Create memory store", "mutation", _init),
-    ("wake", "Read memory", "observation", _wake),
-    ("note", "Save memory", "mutation", _note),
-    ("nap", "Save memory summary", "mutation", _nap),
-    ("recall", "Search memories", "observation", _recall),
-    ("zoom", "Open memory summary", "observation", _zoom),
-    ("forget", "Drop memory summary", "mutation", _forget),
-    ("config", "Configure memory sizes", "mutation", _config),
-    ("import_memories", "Import memories", "mutation", _import),
-)
-
-
 def _workspace(env):
     """The session workspace from a callback `env`, or None outside a session."""
     cwd = env.get("cwd")
@@ -186,36 +170,33 @@ def _context(env):
     }
 
 
-ext = vis.Extension(
-    name="vis-optmem",
-    description=(
-        "Permanent memory for agents: a personal memory for every session on this "
-        "machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin."
-    ),
-    version="0.8.1",
-    alias="memo",
-    prompt=_prompt,
-    ctx=_context,
-    env=[
-        "MEMORY_DIR",
-        "MEMORY_STORE",
-        "MEMORY_STORE_CONFIG",
-        "MEMORY_TEAM_DIR",
-        "MEMORY_TEAM_STORE",
-        "MEMORY_TEAM_STORE_CONFIG",
-        "MEMORY_STORE_TOKEN",
-        "MEMORY_LANGUAGE",
-        "MEMORY_TEAM_LANGUAGE",
-    ],
-)
+ext = vis.Extension(prompt=_prompt, ctx=_context)
 
-for name, label, tag, build in BINDINGS:
-    ext.method(
-        getattr(Memo, name),
-        tag=tag,
-        activity=activity.Activity(
-            label=label, show_start=False, render=_render(label, build)
-        ),
-    )
+ext.method(
+    Memo.init, activity=activity.Activity(render=_render("Create memory store", _init))
+)
+ext.method(Memo.wake, activity=activity.Activity(render=_render("Read memory", _wake)))
+ext.method(Memo.note, activity=activity.Activity(render=_render("Save memory", _note)))
+ext.method(
+    Memo.nap, activity=activity.Activity(render=_render("Save memory summary", _nap))
+)
+ext.method(
+    Memo.recall, activity=activity.Activity(render=_render("Search memories", _recall))
+)
+ext.method(
+    Memo.zoom, activity=activity.Activity(render=_render("Open memory summary", _zoom))
+)
+ext.method(
+    Memo.forget,
+    activity=activity.Activity(render=_render("Drop memory summary", _forget)),
+)
+ext.method(
+    Memo.config,
+    activity=activity.Activity(render=_render("Configure memory sizes", _config)),
+)
+ext.method(
+    Memo.import_memories,
+    activity=activity.Activity(render=_render("Import memories", _import)),
+)
 
 ext.expose(Memo(base=vis.context.workspace_root), name="memo")

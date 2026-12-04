@@ -1,38 +1,64 @@
 (ns vis-optmem.extension
-  (:require [vis-optmem.core :as core]))
+  (:require [vis-optmem.core :as core]
+            [vis-optmem.store :as store]))
 
-(defn- init
+(defn- memo--init
   [opts]
   (core/init opts))
 
-(defn- wake
+(defn- memo--wake
   [opts]
   (core/wake opts))
 
-(defn- note
+(defn- memo--note
   [memory opts]
   (core/note memory opts))
 
-(defn- nap
+(defn- memo--nap
   [opts]
   (core/nap opts))
 
-(defn- recall
+(defn- memo--recall
   [opts]
   (core/recall opts))
 
-(defn- zoom
+(defn- memo--zoom
   [block opts]
   (core/zoom block opts))
 
-(defn- forget
+(defn- memo--forget
   [block opts]
   (core/forget block opts))
 
-(defn- config
+(defn- memo--config
   [opts]
   (core/config opts))
 
-(defn- import-memories
+(defn- memo--import-memories
   [path opts]
   (core/import-memories path opts))
+
+(defn- status [scope]
+  (try
+    (if (and (= scope store/team) (not (store/team-set?)))
+      {:store "unset"}
+      (let [memory (store/select-store scope)]
+        (if (store/invoke memory "exists")
+          (let [total (store/invoke memory "count")]
+            {:memories total :summaries_due (store/due-count memory total)
+             :max_bytes (get (store/current-sizes memory) "ENTRY_CHARS")})
+          {:store "missing" :path (:location memory)})))
+    (catch Exception e {:store "unavailable" :error (ex-message e)})))
+
+(defn- context [_env]
+  {:memo {:personal (status store/personal) :team (status store/team)}})
+
+(defn- prompt [_env]
+  (let [limit (get (status store/personal) :max_bytes 340)]
+    (str "Memo decisions. Never edit memory files. Print each result's :text and follow it.\n"
+         "Before work, wake personal memory with (memo/wake {}), unless this is a subagent. "
+         "Never wake team memory. Search before decisions. Write one fact in English per line, "
+         "at most " limit " bytes. Save no secrets. Complete summaries when requested."
+         (if (store/team-set?)
+           " Save only general knowledge to team memory."
+           " No team memory is set. Use personal memory only."))))

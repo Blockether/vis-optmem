@@ -32,7 +32,7 @@ def package_result(result):
 
 RESULTS = {
     tool["id"]: Draft202012Validator(package_result(tool["result"]))
-    for tool in CONTRACT["tools"]
+    for tool in CONTRACT["groups"][0]["methods"]
 }
 BB = ["bb", "-cp", "src:test:test-resources", "-m", "vis-optmem.bridge"]
 REQUIRES_BB = pytest.mark.skipif(not shutil.which("bb"), reason="Install Babashka.")
@@ -42,8 +42,10 @@ def test_contract_matches_python():
     extension = load_extension()
     assert CONTRACT["version"] == extension.ext.version
     assert tuple(CONTRACT["env"]) == ENV
-    assert {tool["id"]: tool["tag"] for tool in CONTRACT["tools"]} == TAGS
-    for tool in CONTRACT["tools"]:
+    assert {
+        tool["id"]: tool["tag"] for tool in CONTRACT["groups"][0]["methods"]
+    } == TAGS
+    for tool in CONTRACT["groups"][0]["methods"]:
         method = getattr(Memo, tool["id"])
         signature = tuple(inspect.signature(method).parameters.values())[1:]
         assert tool["doc"] == inspect.getdoc(method)
@@ -60,14 +62,14 @@ def test_vis_validates_the_extension_contract():
     if not schemas:
         pytest.skip("Set VIS_CONTRACT_SCHEMAS to the Vis package schema folder.")
     folder = Path(schemas)
-    files = [
-        json.loads((folder / f"{name}.json").read_text())
-        for name in ("extension", "toggle", "symbol", "common")
-    ]
+    files = [json.loads(path.read_text()) for path in folder.glob("*.json")]
     registry = Registry().with_resources(
         (s["$id"], Resource.from_contents(s)) for s in files
     )
-    Draft202012Validator(files[0], registry=registry).validate(CONTRACT)
+    Draft202012Validator(
+        registry.contents("https://vis.blockether.com/schema/extension.json"),
+        registry=registry,
+    ).validate(CONTRACT)
 
 
 def call(tool, *args, **options):

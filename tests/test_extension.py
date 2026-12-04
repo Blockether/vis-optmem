@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 from blockether import vis
-from blockether.vis._declare import discover
+from blockether.vis import _extension_bindings
+from blockether.vis._declare import _resolve_env, discover
 from conftest import fill
 
 from vis_optmem import UnsafeMemory
@@ -44,7 +45,13 @@ def load_extension():
         "memo_extension", ROOT / "extension.py"
     )
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    declaration = json.loads((ROOT / "vis-extension.json").read_text())
+    binding = _extension_bindings.PackageBindings(declaration)
+    token = _extension_bindings.current.set(binding)
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        _extension_bindings.current.reset(token)
     return module
 
 
@@ -54,15 +61,22 @@ def registered():
 
 
 def methods(spec):
-    return {item["name"]: item for item in spec["symbols"][0]["methods"]}
+    return {item["id"]: item for item in spec["groups"][0]["methods"]}
+
+
+def bound_tools(registered):
+    _, callbacks = registered._declaration()
+    prefix = "tool:memo."
+    return {
+        key.removeprefix(prefix): fn
+        for key, fn in callbacks.items()
+        if key.startswith(prefix)
+    }
 
 
 def renderer(method):
     module = load_extension()
-    label, build = next(
-        (label, build) for name, label, _, build in module.BINDINGS if name == method
-    )
-    return module._render(label, build)
+    return module.ext._methods[id(getattr(Memo, method))][3].render
 
 
 def shown(method, result):
@@ -78,12 +92,9 @@ def test_registration_exports_nine_typed_methods(registered):
     assert registered.version == version
     assert tuple(registered.env) == ENV
     assert "Victor Taelin" in registered.description
-    members = [
-        item["contract"] for item in methods(registered.to_declaration()).values()
-    ]
-    assert {member["name"]: member["tag"] for member in members} == {
-        f"memo.{name}": tag for name, tag in TAGS.items()
-    }
+    members = methods(registered.to_declaration())
+    assert {name: member["tag"] for name, member in members.items()} == TAGS
+    assert bound_tools(registered).keys() == TAGS.keys()
     vis.testing.assert_catalog(
         vis.types.Catalog(registered),
         names=[f"memo.{name}" for name in TAGS],
@@ -106,14 +117,15 @@ def test_the_host_registration_resolves_memory_dir_and_runs_the_tools(
     monkeypatch, folder, tmp_path
 ):
     monkeypatch.setenv("MEMORY_DIR", str(tmp_path / "process"))
-    registered = discover(load_extension(), resolve_env=Host(folder).declare_env)
+    _resolve_env(ENV, Host(folder).declare_env)
+    registered = discover(load_extension())
     spec = registered.to_declaration()
     assert (spec["name"], spec["alias"], spec["env"]) == (
         "vis-optmem",
         "memo",
         list(ENV),
     )
-    tools = {name: item["fn"] for name, item in methods(spec).items()}
+    tools = bound_tools(registered)
     assert sorted(tools) == sorted(TAGS)
     with vis.testing.LocalBackend() as backend, backend.bind(call=object()):
         assert tools["init"]().is_new
@@ -250,19 +262,21 @@ def test_a_relative_memory_dir_is_in_the_session_workspace(monkeypatch, tmp_path
     # Blockether/vis-optmem#1: a relative MEMORY_DIR started at the gateway directory.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MEMORY_DIR", "memory")
-    spec = discover(load_extension()).to_declaration()
-    tools = {name: item["fn"] for name, item in methods(spec).items()}
+    registered = discover(load_extension())
+    tools = bound_tools(registered)
     with vis.testing.LocalBackend() as backend, backend.bind(session_id="memo"):
         project = vis.context.workspace_root()
         assert tools["init"]().path == str(project / "memory")
         tools["note"]("a fact")
-        assert spec["ctx"]({"cwd": str(project)})["memo"]["personal"] == {
+        assert registered.ctx({"cwd": str(project)})["memo"]["personal"] == {
             "memories": 1,
             "summaries_due": 0,
             "max_bytes": 340,
         }
-        assert "one line of at most 340 bytes" in spec["prompt"]({"cwd": str(project)})
-        assert spec["ctx"]({})["memo"]["personal"]["store"] == "missing"
+        assert "one line of at most 340 bytes" in registered.prompt(
+            {"cwd": str(project)}
+        )
+        assert registered.ctx({})["memo"]["personal"]["store"] == "missing"
         assert not (tmp_path / "memory").exists()
 
 
@@ -334,16 +348,12 @@ def test_the_prompt_asks_for_safe_english_memories_with_context(registered, memo
 
 
 def test_every_parameter_is_described_and_scope_lists_its_values(registered):
-    members = [
-        item["contract"] for item in methods(registered.to_declaration()).values()
-    ]
-    for member in members:
+    for name, member in methods(registered.to_declaration()).items():
         for parameter in member["parameters"]:
-            described = parameter["type"].get("description", "")
-            assert described.endswith("."), (member["name"], parameter["name"])
+            assert parameter["doc"].endswith("."), (name, parameter["name"])
             if parameter["name"] == "scope":
                 values = ["personal", "team"]
-                if member["name"] == "memo.recall":
+                if name == "recall":
                     values.append("all")
-                assert parameter["type"]["values"] == values, member["name"]
-                assert parameter["default_source"] == "'personal'"
+                assert all(f'"{value}"' in parameter["doc"] for value in values), name
+                assert parameter["default"] == "personal"
