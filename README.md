@@ -93,6 +93,6 @@ uv run --group dev pytest tests -q
 (cd babashka && bb test)
 ```
 
-Set `VIS_CONTRACT_SCHEMAS` to the `packages/vis-contract/resources/vis-contract/schema`
-folder in a Vis checkout to check the contract against the Vis schema. Install `bb`
-to run the Python tests that compare the two runtimes.
+Set `VIS_CONTRACT_SCHEMAS` to the `contract/schema` folder in a Vis checkout to check
+the contract against the Vis schema. Install `bb` to run the Python tests that compare
+the two runtimes.

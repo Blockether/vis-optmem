@@ -1,7 +1,7 @@
 {
   "contract_version": 2,
   "name": "vis-optmem",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Permanent memory for agents: a personal memory for every session on this machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin.",
   "category": "tools",
   "alias": "memo",

@@ -40,12 +40,12 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match pyproject version $declared." >&2
             exit 1
           fi
-      - name: Check that the extension declares the same version
+      - name: Check that vis-extension.json declares the same version
         run: |
           set -euo pipefail
-          declared=$(python3 -c "import re,pathlib;print(re.search(r'version=\"([^\"]+)\"', pathlib.Path('extension.py').read_text()).group(1))")
+          declared=$(python3 -c "import json,pathlib;print(json.loads(pathlib.Path('vis-extension.json').read_text())['version'])")
           if [ "v$declared" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match the extension version $declared." >&2
+            echo "Tag $GITHUB_REF_NAME does not match the vis-extension.json version $declared." >&2
             exit 1
           fi
       - uses: softprops/action-gh-release@v3
