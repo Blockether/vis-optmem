@@ -55,8 +55,8 @@
 
 (defn- prompt [_env]
   (let [limit (get (status store/personal) :max_bytes 340)]
-    (str "Memo decisions. Never edit memory files. Print each result's :text and follow it.\n"
-         "Before work, wake personal memory with (memo/wake {}), unless this is a subagent. "
+    (str "Memo decisions. Never edit memory files. Read each result with (get result \"text\") and follow it.\n"
+         "Before work, wake personal memory with (println (get (memo/wake {}) \"text\")), unless this is a subagent. "
          "Never wake team memory. Search before decisions. Write one fact in English per line, "
          "at most " limit " bytes. Save no secrets. Complete summaries when requested."
          (if (store/team-set?)

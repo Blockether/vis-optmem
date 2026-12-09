@@ -31,6 +31,17 @@
       (is (= ["0-1"] (:blocks (memo/forget "0-1" {}))))
       (is (= "0-1" (-> (memo/wake {}) :request :block))))))
 
+(deftest prompt-reads-the-wake-reply-after-json
+  (load-file "extension.bb")
+  (fs/with-temp-dir [p {}]
+    (binding [vis/*host-call* (host p {"MEMORY_DIR" "memory"})]
+      (let [prompt ((ns-resolve 'vis-optmem.extension 'prompt) {})
+            example (second (re-find #"wake personal memory with (.+?), unless" prompt))
+            reply (json/parse-string (json/generate-string (memo/wake {})))]
+        (binding [*ns* (the-ns 'vis-optmem.core-test)]
+          (with-redefs [memo/wake (constantly reply)]
+            (is (= (str (get reply "text") "\n") (with-out-str (eval (read-string example)))))))))))
+
 (deftest tool-errors
   (fs/with-temp-dir [p {}]
     (let [memory (fs/path p "memory")]
