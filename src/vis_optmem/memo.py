@@ -742,7 +742,7 @@ class Memo:
         A note that seems to hold a secret or has profanity is refused, in every
         memory, and so is a note in another language when the memory keeps one.
         A note at most 2 bytes too long is cut to the limit. The result can ask
-        for a summary: save it with memo.nap() before your next action.
+        for a summary: save it with memo.nap() when the current step ends.
         """
         store, sizes = self._open(scope)
         line, cut = fit_line(memory, sizes["ENTRY_CHARS"], what="memory")

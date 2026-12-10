@@ -218,7 +218,7 @@
           }
         },
         {
-          "doc": "Save one fact as a new memory, with the date of today.\n\nA saved memory never changes and nothing removes it, so save only facts of\nlasting value. Save to ``scope=\"team\"`` only general knowledge that\nevery person may read. When a memory already says almost the same, the\nnote is refused with that memory, so the same fact is not saved twice.\nA note that seems to hold a secret or has profanity is refused, in every\nmemory, and so is a note in another language when the memory keeps one.\nA note at most 2 bytes too long is cut to the limit. The result can ask\nfor a summary: save it with memo.nap() before your next action.",
+          "doc": "Save one fact as a new memory, with the date of today.\n\nA saved memory never changes and nothing removes it, so save only facts of\nlasting value. Save to ``scope=\"team\"`` only general knowledge that\nevery person may read. When a memory already says almost the same, the\nnote is refused with that memory, so the same fact is not saved twice.\nA note that seems to hold a secret or has profanity is refused, in every\nmemory, and so is a note in another language when the memory keeps one.\nA note at most 2 bytes too long is cut to the limit. The result can ask\nfor a summary: save it with memo.nap() when the current step ends.",
           "id": "note",
           "parameters": [
             {

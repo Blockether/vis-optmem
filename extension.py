@@ -17,7 +17,7 @@ NEW lasting fact: Check `callable(getattr(memo, "note", None))`. If false, do no
 {team}
 WRITE: One fact once, one line of at most {limit} bytes. For work, include the task key, the environment, the repository and the short commit SHA (7 characters) when applicable. On a duplicate, save only new information. Use force=True only for a different fact.
 READ-ONLY: If the store refuses a write as read-only, read or search only. Do not retry or redirect the write.
-SUMMARY due: Run the requested memo.nap call before other work.
+SUMMARY due: Save the requested memo.nap summary when the current step ends, before the answer.
 ALWAYS: Write in English and in professional language: translate memory, summary, pattern and about. Never save secrets. memo.note and memo.nap refuse a line that looks like a secret or has profanity. Omit the value.
 Other tools: apropos(r"^memo\\.")."""
 
