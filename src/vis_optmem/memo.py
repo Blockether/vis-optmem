@@ -224,6 +224,9 @@ class SummaryRequest:
     remaining: Annotated[int, "Summaries that are due after this one."]
     text: Annotated[str, "The request as instructions, with the call that saves it."]
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Wake:
@@ -246,6 +249,9 @@ class Wake:
     ]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Saved:
@@ -258,6 +264,9 @@ class Saved:
     request: Annotated[SummaryRequest | None, "A summary that is due now."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Nap:
@@ -268,6 +277,9 @@ class Nap:
     summary: Annotated[str | None, "The saved summary, or None."]
     request: Annotated[SummaryRequest | None, "The next summary that is due, or None."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
+
+    def __str__(self) -> str:
+        return self.text
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,6 +303,9 @@ class Recall:
     about: Annotated[str | None, "The query for related memories, or None."] = None
     related: Annotated[tuple[str, ...], "Memories related to about, best first."] = ()
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Zoom:
@@ -304,6 +319,9 @@ class Zoom:
     ]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Forgot:
@@ -312,6 +330,9 @@ class Forgot:
     text: Annotated[str, "What to read: the result and the next step."]
     blocks: Annotated[tuple[str, ...], "Dropped blocks, smallest first."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
+
+    def __str__(self) -> str:
+        return self.text
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,6 +354,9 @@ class Sizes:
     changed: Annotated[tuple[str, ...], "Names that this call changed."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class StoreInfo:
@@ -346,6 +370,9 @@ class StoreInfo:
     is_new: Annotated[bool, "True when this call created the memory."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
 
+    def __str__(self) -> str:
+        return self.text
+
 
 @dataclass(frozen=True, slots=True)
 class Imported:
@@ -356,6 +383,9 @@ class Imported:
     last: Annotated[int, "Id of the last imported memory."]
     due: Annotated[int, "Number of summaries that are due."]
     scope: Annotated[str, "The memory: personal or team."] = PERSONAL
+
+    def __str__(self) -> str:
+        return self.text
 
 
 Base = Callable[[], str | os.PathLike[str]]

@@ -316,18 +316,27 @@ def test_the_prompt_lets_the_agent_save_to_a_set_team_memory(
     monkeypatch.setenv("MEMORY_TEAM_DIR", str(tmp_path / "team"))
     team = registered.prompt({})
     assert 'memo.note(memory, scope="team")' in team
-    # Use the actual capability check in the instructions. A disabled method is
-    # absent from the session sandbox, even if the team store is configured.
-    import re
-
-    check = re.search(r'`(callable\(getattr\(memo, "note", None\)\))`', team)
-    assert check is not None
-    from types import SimpleNamespace
-
-    assert eval(check[1], {"memo": SimpleNamespace(note=lambda: None)})
-    assert not eval(check[1], {"memo": SimpleNamespace()})
-    assert "do not save new facts" in team
+    # A disabled method is absent from the session sandbox, even if the team
+    # store is configured. The prompt says what to do then.
+    assert "when this session has no memo.note, do not save new facts" in team
     assert "If the store refuses a write" in team
+    # Without a team memory, the search example does not ask for it.
+    assert 'scope="all")' in team
+    assert 'scope="all")' not in unset
+
+
+def test_a_printed_result_shows_its_text_and_a_failed_write_is_searched_first(
+    registered, memo
+):
+    # The prompt said print(result.text); a printed result showed only its repr.
+    saved = memo.note("printed fact")
+    assert str(saved) == saved.text
+    assert str(memo.wake()) == memo.wake().text
+    prompt = registered.prompt({})
+    assert "print(await memo.wake())" in prompt
+    assert ".text" not in prompt
+    assert "Search for it with memo.recall first" in prompt
+    assert "A subagent skips memo." in prompt
 
 
 def test_the_prompt_asks_for_safe_english_memories_with_context(registered, memo):
