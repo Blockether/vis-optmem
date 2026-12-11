@@ -5,17 +5,19 @@
   "description": "Permanent memory for agents: a personal memory for every session on this machine, and a team memory that agents search and add to. Based on OptMem by Victor Taelin.",
   "category": "tools",
   "alias": "memo",
-  "env": [
-    "MEMORY_DIR",
-    "MEMORY_STORE",
-    "MEMORY_STORE_CONFIG",
-    "MEMORY_TEAM_DIR",
-    "MEMORY_TEAM_STORE",
-    "MEMORY_TEAM_STORE_CONFIG",
-    "MEMORY_STORE_TOKEN",
-    "MEMORY_LANGUAGE",
-    "MEMORY_TEAM_LANGUAGE"
-  ],
+  "permissions": {
+    "env": [
+      "MEMORY_DIR",
+      "MEMORY_STORE",
+      "MEMORY_STORE_CONFIG",
+      "MEMORY_TEAM_DIR",
+      "MEMORY_TEAM_STORE",
+      "MEMORY_TEAM_STORE_CONFIG",
+      "MEMORY_STORE_TOKEN",
+      "MEMORY_LANGUAGE",
+      "MEMORY_TEAM_LANGUAGE"
+    ]
+  },
   "tools": [],
   "$defs": {
     "summary_request": {

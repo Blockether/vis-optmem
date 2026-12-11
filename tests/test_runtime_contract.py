@@ -41,7 +41,7 @@ REQUIRES_BB = pytest.mark.skipif(not shutil.which("bb"), reason="Install Babashk
 def test_contract_matches_python():
     extension = load_extension()
     assert CONTRACT["version"] == extension.ext.version
-    assert tuple(CONTRACT["env"]) == ENV
+    assert tuple(CONTRACT["permissions"]["env"]) == ENV
     assert {
         tool["id"]: tool["tag"] for tool in CONTRACT["groups"][0]["methods"]
     } == TAGS

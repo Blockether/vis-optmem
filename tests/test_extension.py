@@ -120,7 +120,7 @@ def test_the_host_registration_resolves_memory_dir_and_runs_the_tools(
     _resolve_env(ENV, Host(folder).declare_env)
     registered = discover(load_extension())
     spec = registered.to_declaration()
-    assert (spec["name"], spec["alias"], spec["env"]) == (
+    assert (spec["name"], spec["alias"], spec["permissions"]["env"]) == (
         "vis-optmem",
         "memo",
         list(ENV),
